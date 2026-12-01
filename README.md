@@ -9,35 +9,86 @@ A small, zero-dependency toolkit for developers and site owners who want their p
     and longest-match rules;
   - lints `llms.txt` structure (`# Title`, `> summary`, `##` sections of `- [name](url)` links);
   - flags empty client-side-rendered (CSR) HTML shells that crawlers without JavaScript see as blank pages.
-- `examples/` - clean fixtures for robots/llms checks plus messy sample data for CSV normalization,
-  BibTeX deduplication and SSR-vs-CSR comparisons.
+- `action.yml` + `scripts/github_action_entry.py` - zero-dependency **GitHub Action** (`CleanParse AI Crawler Check`) that checks deployed URLs on every push/PR/schedule for AI search crawler blocks and accidental empty-SPA regressions, posting a Markdown table to the GitHub Step Summary.
+- `examples/` - clean fixtures for robots/llms checks, a copy-paste GitHub Actions workflow (`examples/ai-crawler-check-workflow.yml`), plus messy sample data for CSV normalization, BibTeX deduplication and SSR-vs-CSR comparisons.
 - `benchmarks/` - a reproducible public docs benchmark (runner plus the MIT-licensed JSON / CSV dataset).
 - `tests/` - an offline `unittest` suite (no network calls).
 
 MIT licensed. No install step, no `pip`, no API keys.
 
-## Use it online (free browser tools)
+## Use it online (free browser tools & research)
 
-Prefer not to run anything locally? The same checks run in the browser:
+Prefer not to run anything locally, or want to see the full rendered LLM Markdown preview and audit an entire `sitemap.xml`?
 
 | Tool / guide | Link |
 |---|---|
-| Live web workbench | <https://cleanparse.com/> |
-| AI search visibility checker | <https://cleanparse.com/ai-search-visibility-checker> |
-| CSV cleaner | <https://cleanparse.com/csv-cleaner> |
-| BibTeX sanitizer | <https://cleanparse.com/bibtex-sanitizer> |
-| HTML to Markdown | <https://cleanparse.com/html-to-markdown> |
+| Live AI crawler checker (free, no sign-up) | <https://cleanparse.com/ai-search-visibility-checker> |
+| YC 2026 AI Crawler Study (854 startup homepages) | <https://cleanparse.com/yc-2026-ai-crawler-study> |
+| AI Crawler Directory (33 bots, verified official docs) | <https://cleanparse.com/ai-crawlers> |
 | Guide: AI crawlers in robots.txt | <https://cleanparse.com/ai-crawler-robots-txt-guide> |
-| Guide: SPA / JS rendering and GEO | <https://cleanparse.com/spa-js-rendering-geo-guide> |
-| 2026 AI crawler visibility benchmark | <https://cleanparse.com/ai-crawler-visibility-benchmark> |
+| Guide: SPA / JS rendering and AI crawlers | <https://cleanparse.com/spa-js-rendering-geo-guide> |
+| 2026 AI crawler visibility benchmark (12 docs sites) | <https://cleanparse.com/ai-crawler-visibility-benchmark> |
+| More free tools (CSV, BibTeX, HTML to Markdown) | <https://cleanparse.com/tools> |
 
 ### Official tools
 
-- **Chrome extension** - CleanParse Web to Markdown:
+- **Chrome extension** - CleanParse: AI Search & Crawler Check + Page to Markdown:
   <https://chromewebstore.google.com/detail/cleanparse-web-to-markdow/iccjfnefgcplkknmgnkkgphafkcaiaii>
-- **Offline Pro Pack** - one-time purchase, local workbench ZIP: <https://cleanparse.com/#pricing>
+- **Pro Pack ($14 one-time)** - Cloud Sitemap & Batch Audit key (1,500 URLs/mo, up to 200 URLs/run, whole-site Markdown ZIP) + offline CSV/BibTeX/HTML tools ZIP: <https://cleanparse.com/#pricing>
 
 This repository is the free, open companion; it does not contain the Pro Pack.
+
+## GitHub Action: Catch AI Crawler Regressions in CI
+
+In our [YC 2026 study of 854 startup homepages](https://cleanparse.com/yc-2026-ai-crawler-study), **52 of 779 compared homepages (6.7%) were near-blank without JavaScript** (33 matching Vite SPA shells) while `robots.txt` disallowed `OAI-SearchBot` at `/` on only 1 of 848 sites. Adding this zero-dependency Action catches accidental CSR regressions and CDN/robots.txt drift on every push, PR, or weekly schedule.
+
+Copy [`examples/ai-crawler-check-workflow.yml`](examples/ai-crawler-check-workflow.yml) into `.github/workflows/ai-crawler-check.yml`:
+
+```yaml
+name: AI Crawler Visibility Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 9 * * 1'
+
+jobs:
+  ai-crawler-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Audit deployed pages for AI search crawlers
+        uses: nik98553-cell/cleanparse-geo-tools@main
+        with:
+          urls: |
+            https://your-site.com/
+            https://your-site.com/pricing
+          min-words: '50'
+          fail-on-search-block: 'true'
+          fail-on-csr-shell: 'true'
+```
+
+### Action inputs & outputs
+
+| Input | Default | Description |
+|---|---|---|
+| `urls` | *(required)* | Newline- or comma-separated list of public `http(s)` URLs to audit (max 50 per run; `#` comments ignored) |
+| `min-words` | `50` | Minimum visible raw HTML word count required to pass |
+| `fail-on-search-block` | `true` | Fail if `OAI-SearchBot`, `Claude-SearchBot`, or `PerplexityBot` is disallowed by `robots.txt` (blocking training bots `GPTBot`/`ClaudeBot` is reported as opt-out and never fails CI) |
+| `fail-on-csr-shell` | `true` | Fail if raw HTML looks like an empty SPA shell or has fewer than `min-words` visible words |
+| `fail-on-fetch-error` | `true` | Fail if a URL cannot be fetched or returns non-2xx HTTP status |
+| `python-bin` | `python3` | Python 3.12+ binary to run (falls back to `python`) |
+
+Outputs: `passed` (`true`/`false`), `failed-count`, `checked-count`. Every run appends a formatted Markdown table to the GitHub Actions Step Summary with a direct link to the interactive [CleanParse AI Search Visibility Checker](https://cleanparse.com/ai-search-visibility-checker) for LLM Markdown preview and whole-site sitemap audits.
+
+You can also run the Action entrypoint locally against offline fixtures:
+
+```bash
+python3 -B scripts/github_action_entry.py \
+  --robots-file examples/sample_robots.txt \
+  --html-file examples/csr_vs_ssr_sample.html
+```
 
 ## Quick start
 

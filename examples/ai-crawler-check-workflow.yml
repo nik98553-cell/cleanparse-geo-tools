@@ -1,0 +1,28 @@
+# Example workflow: copy into .github/workflows/ai-crawler-check.yml
+# Checks deployed pages on every push/deploy and weekly for AI search crawler
+# robots.txt blocks and accidental empty-SPA regressions. Zero dependencies.
+name: AI Crawler Visibility Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly Monday 09:00 UTC check to catch CDN / Cloudflare managed robots.txt drift
+    - cron: '0 9 * * 1'
+
+jobs:
+  ai-crawler-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Audit deployed pages for AI search crawlers
+        uses: nik98553-cell/cleanparse-geo-tools@main
+        with:
+          urls: |
+            https://your-site.com/
+            https://your-site.com/pricing
+            https://your-site.com/docs
+          min-words: '50'
+          fail-on-search-block: 'true'
+          fail-on-csr-shell: 'true'

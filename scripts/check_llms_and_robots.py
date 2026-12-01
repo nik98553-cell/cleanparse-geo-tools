@@ -2020,10 +2020,18 @@ def run(args: argparse.Namespace) -> dict:
             hops.append((hop_url, _robots_report_for_status(r_status, r_body, hop_path, robots_url)))
         report["robots"] = combine_robots_hops(hops)
 
-        status, body = fetch_text(origin + "/llms.txt")
-        report["llms"] = audit_llms(body, origin + "/llms.txt") if 200 <= status < 300 and status != 206 else {
-            "source": origin + "/llms.txt", "valid": False, "http_status": status,
-            "errors": ["llms.txt not found (HTTP %d)." % status], "warnings": []}
+        llms_url = origin + "/llms.txt"
+        try:
+            status, body = fetch_text(llms_url)
+        except (UnsafeURLError, ValueError, OSError, http.client.HTTPException) as exc:
+            report["llms"] = {
+                "source": llms_url, "valid": False, "http_status": None,
+                "errors": ["llms.txt fetch failed (%s)." % (str(exc) or exc.__class__.__name__)],
+                "warnings": []}
+        else:
+            report["llms"] = audit_llms(body, llms_url) if 200 <= status < 300 and status != 206 else {
+                "source": llms_url, "valid": False, "http_status": status,
+                "errors": ["llms.txt not found (HTTP %d)." % status], "warnings": []}
 
         final_url = visited[-1]
         if not 200 <= page_status < 300 or page_status == 206:

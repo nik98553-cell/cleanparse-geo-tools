@@ -1,0 +1,71 @@
+name: 'CleanParse AI Crawler Check'
+description: 'Check deployed URLs on every push or PR for AI search crawler robots.txt blocks and accidental empty-SPA regressions. Zero dependencies.'
+author: 'CleanParse Studio'
+branding:
+  icon: 'search'
+  color: 'blue'
+
+inputs:
+  urls:
+    description: 'Newline- or comma-separated list of public http(s) URLs to audit (e.g. https://example.com/).'
+    required: true
+  min-words:
+    description: 'Minimum visible word count in raw HTML (without JavaScript) required to pass.'
+    required: false
+    default: '50'
+  fail-on-search-block:
+    description: 'Fail the check if robots.txt disallows OAI-SearchBot, Claude-SearchBot, or PerplexityBot.'
+    required: false
+    default: 'true'
+  fail-on-csr-shell:
+    description: 'Fail the check if raw HTML looks like an empty CSR shell or has fewer than min-words visible words.'
+    required: false
+    default: 'true'
+  fail-on-fetch-error:
+    description: 'Fail the check if a URL fails to fetch or returns a non-2xx HTTP status.'
+    required: false
+    default: 'true'
+  python-bin:
+    description: 'Python 3.12+ executable name (e.g. python3, python3.12, python; defaults to python3).'
+    required: false
+    default: 'python3'
+
+outputs:
+  passed:
+    description: 'Whether every audited URL passed all enabled checks (true or false).'
+    value: ${{ steps.audit.outputs.passed }}
+  failed-count:
+    description: 'Number of URLs that failed one or more enabled checks.'
+    value: ${{ steps.audit.outputs.failed-count }}
+  checked-count:
+    description: 'Total number of URLs audited.'
+    value: ${{ steps.audit.outputs.checked-count }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run CleanParse AI Crawler Check
+      id: audit
+      shell: bash
+      env:
+        INPUT_URLS: ${{ inputs.urls }}
+        INPUT_MIN_WORDS: ${{ inputs.min-words }}
+        INPUT_FAIL_ON_SEARCH_BLOCK: ${{ inputs.fail-on-search-block }}
+        INPUT_FAIL_ON_CSR_SHELL: ${{ inputs.fail-on-csr-shell }}
+        INPUT_FAIL_ON_FETCH_ERROR: ${{ inputs.fail-on-fetch-error }}
+        CLEANPARSE_PYTHON_BIN: ${{ inputs.python-bin }}
+      run: |
+        PY_BIN="${CLEANPARSE_PYTHON_BIN:-python3}"
+        if [[ ! "$PY_BIN" =~ ^python3?(\.[0-9]+)?$ ]]; then
+          echo "::error::Invalid python-bin input. Allowed format: python, python3, or python3.X."
+          exit 2
+        fi
+        if ! command -v "$PY_BIN" >/dev/null 2>&1; then
+          if command -v python >/dev/null 2>&1; then
+            PY_BIN="python"
+          else
+            echo "::error::Python 3.12+ is required to run CleanParse AI Crawler Check."
+            exit 2
+          fi
+        fi
+        "$PY_BIN" -B "$GITHUB_ACTION_PATH/scripts/github_action_entry.py"
